@@ -49,7 +49,7 @@ fn apply_edit_mode(
     set_click_through(app, !enabled)?;
 
     if was_enabled && !enabled {
-        if let Err(error) = layout::save_window_layout(app.clone()) {
+        if let Err(error) = layout::mark_main_layout_configured(app) {
             tracing::warn!(
                 target: "drift::window",
                 error = %error,

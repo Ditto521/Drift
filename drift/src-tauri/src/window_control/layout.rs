@@ -38,6 +38,7 @@ struct WindowLayouts {
     horizontal: Option<WindowLayout>,
     vertical: Option<WindowLayout>,
     control: Option<WindowLayout>,
+    main_configured: bool,
 }
 
 impl WindowLayouts {
@@ -125,6 +126,36 @@ fn layout_state(app: &AppHandle) -> Result<tauri::State<'_, Mutex<LayoutState>>,
 
 pub fn save_window_layout(app: AppHandle) -> Result<WindowLayout, String> {
     save_window_layout_for_label(&app, "main")
+}
+
+pub fn is_main_layout_configured(app: &AppHandle) -> Result<bool, String> {
+    if let Ok(state) = layout_state(app) {
+        let guard = state.lock().map_err(|error| error.to_string())?;
+        if guard.layouts.main_configured {
+            return Ok(true);
+        }
+    }
+    let layouts = read_window_layouts(app, Flow::Horizontal)?;
+    Ok(layouts.main_configured)
+}
+
+pub fn mark_main_layout_configured(app: &AppHandle) -> Result<WindowLayout, String> {
+    let layout = current_window_layout(app, "main")?;
+    let state = layout_state(app)?;
+    let mut state = state.lock().map_err(|error| error.to_string())?;
+    let _ = state.store("main", &layout)?;
+    state.layouts.main_configured = true;
+    write_window_layouts(app, &state.layouts)?;
+    tracing::info!(
+        target: "drift::window",
+        label = "main",
+        x = layout.x,
+        y = layout.y,
+        width = layout.width,
+        height = layout.height,
+        "main window layout configured and saved"
+    );
+    Ok(layout)
 }
 
 pub fn save_window_layout_for_label(app: &AppHandle, label: &str) -> Result<WindowLayout, String> {

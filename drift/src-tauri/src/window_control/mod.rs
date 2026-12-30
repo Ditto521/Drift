@@ -119,6 +119,11 @@ pub fn load_window_layout(app: AppHandle) -> Result<Option<WindowLayout>, String
     layout::load_window_layout(app)
 }
 
+#[tauri::command]
+pub fn is_window_layout_configured(app: AppHandle) -> Result<bool, String> {
+    layout::is_main_layout_configured(&app)
+}
+
 pub fn save_window_layout_for_label(app: &AppHandle, label: &str) -> Result<WindowLayout, String> {
     layout::save_window_layout_for_label(app, label)
 }

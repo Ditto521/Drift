@@ -1,29 +1,23 @@
 import { useEffect, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { useAuthPanel } from "../../hooks/control/useAuthPanel";
 import { useControlConfig } from "../../hooks/control/useControlConfig";
 import { useDiagnosticsPanel } from "../../hooks/control/useDiagnosticsPanel";
-import { useDanmakuRecordingStatus } from "../../hooks/control/useDanmakuRecordingStatus";
 import { useFilterRuntimeStatus } from "../../hooks/control/useFilterRuntimeStatus";
-import { useSavedRooms } from "../../hooks/control/useSavedRooms";
 import { useRoomConnections } from "../../hooks/control/useRoomConnections";
 import { useShortcutSettings } from "../../hooks/control/useShortcutSettings";
 import { useThemePreference } from "../../hooks/control/useThemePreference";
 import { useVerticalFlowStatus } from "../../hooks/control/useVerticalFlowStatus";
-import { useAppUpdate } from "../../hooks/control/useAppUpdate";
 import { useRoomSessions } from "../../hooks/useRoomSessions";
 import type { AppConfig } from "../../types/config";
 import { AccountSettings } from "./AccountSettings";
-import { AboutSettings } from "./AboutSettings";
 import { ControlShell } from "./ControlShell";
-import { ControlUpdateNotice } from "./ControlUpdateNotice";
 import { DiagnosticsSettings } from "./DiagnosticsSettings";
 import { DisplaySettings } from "./DisplaySettings";
 import { FilterSettings } from "./FilterSettings";
-import { RoomConnectionStatus, RoomSettings } from "./RoomSettings";
+import { LiveMonitorSettings } from "./LiveMonitorSettings";
+import { RoomConnectionStatus } from "./RoomSettings";
 import type { SettingsTab } from "./settingsNavigation";
 import { ShortcutSettings } from "./ShortcutSettings";
-import { VideoSettings } from "./VideoSettings";
 
 type ControlPanelProps = {
   configReady?: boolean;
@@ -39,14 +33,10 @@ export function ControlPanel({
   const [draftRoomId, setDraftRoomId] = useState(config.roomId);
   const [activeTab, setActiveTab] = useState<SettingsTab>("room");
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
-  const [dismissedUpdateVersion, setDismissedUpdateVersion] = useState<
-    string | null
-  >(null);
   const [displayConfigError, setDisplayConfigError] = useState<string | null>(
     null,
   );
   const filterRuntimeStatus = useFilterRuntimeStatus();
-  const danmakuRecording = useDanmakuRecordingStatus();
   const verticalFlowStatus = useVerticalFlowStatus();
   const { sessions, snapshotError } = useRoomSessions({ enabled: true });
 
@@ -56,7 +46,6 @@ export function ControlPanel({
     saveFilterRules,
     updateAppearance,
     updateMessageDisplay,
-    updateUpdateConfig,
   } = useControlConfig({ config, onConfigChange, configReady });
   const themePreference = useThemePreference({
     theme: config.appearance.theme,
@@ -73,35 +62,6 @@ export function ControlPanel({
     startQrLogin,
     validateAuthSession,
   } = useAuthPanel();
-  const {
-    checkForUpdate,
-    installUpdate,
-    loadCurrentVersion,
-    restartApp,
-    state: updateState,
-  } = useAppUpdate({ checkOnStartup: config.update.checkOnStartup });
-  const {
-    createSavedRoomGroup,
-    deleteSavedRoom,
-    deleteSavedRoomGroup,
-    editingSavedRoom,
-    fillSavedRoomNames,
-    renameSavedRoomGroup,
-    savedRoomError,
-    savedRoomSearchQuery,
-    saveCurrentRoom,
-    saveRoom,
-    saveEditedRoom,
-    selectedSavedRoomGroupId,
-    setEditingSavedRoom,
-    setSavedRoomSearchQuery,
-    setSelectedSavedRoomGroupId,
-    startEditSavedRoom,
-  } = useSavedRooms({
-    config,
-    draftRoomId,
-    saveConfig,
-  });
   const roomConnections = useRoomConnections({ config, saveConfig, sessions });
   const {
     draftOverlayShortcut,
@@ -130,20 +90,6 @@ export function ControlPanel({
   useEffect(() => {
     setDraftRoomId(config.roomId);
   }, [config.roomId]);
-
-  const updateProgressPercent =
-    updateState.totalBytes && updateState.totalBytes > 0
-      ? Math.min(
-          100,
-          Math.round((updateState.downloadedBytes / updateState.totalBytes) * 100),
-        )
-      : null;
-  const shouldShowUpdateNotice =
-    (updateState.status === "available" &&
-      updateState.latestVersion !== dismissedUpdateVersion) ||
-    updateState.status === "downloading" ||
-    updateState.status === "installing" ||
-    updateState.status === "installed";
 
   async function persistDisplayConfig(save: () => Promise<void>) {
     try {
@@ -205,69 +151,27 @@ export function ControlPanel({
       }
       theme={themePreference.theme}
       themeError={themePreference.themeError}
-      updateNotice={
-        shouldShowUpdateNotice ? (
-          <ControlUpdateNotice
-            onDismiss={() =>
-              setDismissedUpdateVersion(updateState.latestVersion)
-            }
-            onInstall={installUpdate}
-            onOpenRelease={() => openUrl(updateState.releaseUrl)}
-            onRestart={restartApp}
-            onShowDetails={() => setActiveTab("about")}
-            progressPercent={updateProgressPercent}
-            updateState={updateState}
-          />
-        ) : undefined
-      }
     >
         {activeTab === "room" ? (
-          <RoomSettings
-            config={config}
-            draftRoomId={draftRoomId}
-            editingSavedRoom={editingSavedRoom}
+          <LiveMonitorSettings
             commandErrors={roomConnections.commandErrors}
-            onCreateGroup={createSavedRoomGroup}
+            draftRoomId={draftRoomId}
+            legacySavedRooms={config.savedRooms}
+            onConnectBilibiliRoom={(roomId) =>
+              roomConnections.connectDraftRoom(roomId)
+            }
             onConnectDraftRoom={() =>
               roomConnections.connectDraftRoom(draftRoomId)
             }
-            onConnectSavedRoom={roomConnections.connectSavedRoom}
-            onConnectSelectedRooms={roomConnections.connectSelectedRooms}
-            onDeleteRoom={deleteSavedRoom}
-            onDeleteGroup={deleteSavedRoomGroup}
+            onDisconnectAllRooms={roomConnections.disconnectAllRooms}
             onDisconnectSession={roomConnections.disconnectSession}
-            onEditRoomChange={setEditingSavedRoom}
-            onGroupChange={setSelectedSavedRoomGroupId}
-            onOpenRecordingDir={danmakuRecording.openDirectory}
-            onRecordingEnabledChange={danmakuRecording.setEnabled}
-            onRenameGroup={renameSavedRoomGroup}
-            onRetryRecording={danmakuRecording.retry}
             onRetrySession={roomConnections.retrySession}
             onRoomIdChange={setDraftRoomId}
-            onRoomSelected={roomConnections.setRoomSelected}
-            onSaveCurrentRoom={saveCurrentRoom}
-            onRoomDetailsLoaded={fillSavedRoomNames}
-            onSaveEditedRoom={saveEditedRoom}
-            onSaveTemporaryRoom={(session) =>
-              saveRoom(String(session.requestedRoomId), session.anchorName)
-            }
-            onSearchQueryChange={setSavedRoomSearchQuery}
-            onStartEditRoom={startEditSavedRoom}
-            onStopEditRoom={() => setEditingSavedRoom(null)}
-            savedRoomError={savedRoomError}
-            savedRoomSearchQuery={savedRoomSearchQuery}
-            selectedGroupId={selectedSavedRoomGroupId}
-            selectedSavedRoomIds={roomConnections.selectedSavedRoomIds}
-            selectionError={roomConnections.selectionError}
-            recordingCommandError={danmakuRecording.commandError}
-            recordingStatus={danmakuRecording.status}
             sessions={sessions}
             snapshotError={snapshotError}
-            temporarySessions={roomConnections.temporarySessions}
           />
         ) : null}
 
-        {activeTab === "video" ? <VideoSettings loggedIn={authStatus?.isLoggedIn} /> : null}
         {activeTab === "display" ? (
           <DisplaySettings
             appearance={config.appearance}
@@ -338,22 +242,6 @@ export function ControlPanel({
               }))
             }
             onTestApi={testApi}
-          />
-        ) : null}
-
-        {activeTab === "about" ? (
-          <AboutSettings
-            onCheckUpdate={
-              updateState.portable && updateState.portableDownloadUrl
-                ? installUpdate
-                : checkForUpdate
-            }
-            onInstallUpdate={installUpdate}
-            onLoadCurrentVersion={loadCurrentVersion}
-            onRestartApp={restartApp}
-            onUpdateConfigChange={updateUpdateConfig}
-            updateState={updateState}
-            updateConfig={config.update}
           />
         ) : null}
     </ControlShell>

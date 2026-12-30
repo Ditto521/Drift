@@ -1,5 +1,6 @@
 mod app_config;
 mod bilibili;
+mod live_monitor;
 #[cfg(all(
     any(target_os = "macos", windows),
     any(not(debug_assertions), feature = "chrome-video-probe")
@@ -116,6 +117,9 @@ fn create_portable_windows(app: &mut tauri::App) -> Result<(), Box<dyn std::erro
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    if live_monitor::try_forward_protocol_arg() {
+        return;
+    }
     let runtime = match runtime::RuntimePaths::detect_current() {
         Ok(runtime) => runtime,
         Err(error) => {
@@ -158,6 +162,7 @@ pub fn run() {
         .manage(bilibili::recording::DanmakuRecorder::default())
         .manage(window_control::EditModeState::default())
         .manage(std::sync::Mutex::new(window_control::LayoutState::default()))
+        .manage(live_monitor::LiveMonitorState::default())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_opener::init())
@@ -177,6 +182,7 @@ pub fn run() {
             tray::setup(app).inspect_err(|_| {
                 tracing::error!(target: "drift::app", "tray setup failed");
             })?;
+            live_monitor::start_background_monitor(app.handle().clone());
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -244,6 +250,7 @@ pub fn run() {
             window_control::set_overlay_layout,
             window_control::save_window_layout,
             window_control::load_window_layout,
+            window_control::is_window_layout_configured,
             bilibili::ws::connect_bilibili_room,
             bilibili::ws::disconnect_bilibili_room,
             bilibili::ws::disconnect_all_bilibili_rooms,
@@ -269,6 +276,15 @@ pub fn run() {
             update_check::get_portable_update,
             update_check::check_app_update,
             update_check::install_app_update,
+            live_monitor::live_monitor_get_snapshot,
+            live_monitor::live_monitor_refresh,
+            live_monitor::live_monitor_add_streamer,
+            live_monitor::live_monitor_update_streamer,
+            live_monitor::live_monitor_delete_streamer,
+            live_monitor::live_monitor_update_settings,
+            live_monitor::live_monitor_test_notify,
+            live_monitor::live_monitor_sync_bilibili_rooms,
+            live_monitor::live_monitor_open_url,
             open_help_window
         ])
         .build(context)

@@ -495,7 +495,7 @@ function UpdateScenario({ mode }: { mode: "available" | "error" }) {
     ) : undefined;
 
   return (
-    <ScenarioShell activeTab="about" updateNotice={updateNotice}>
+    <ScenarioShell activeTab="diagnostics" updateNotice={updateNotice}>
       <AboutSettings
         onCheckUpdate={noop}
         onInstallUpdate={noop}

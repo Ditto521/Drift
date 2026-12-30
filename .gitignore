@@ -33,3 +33,7 @@ src-tauri/gen/
 *.swo
 .env
 .env.*
+
+# Local Windows release installers & standalone binary
+Drift.exe
+Windows安装包/

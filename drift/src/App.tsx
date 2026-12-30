@@ -13,7 +13,6 @@ import { ControlPanel } from "./components/control/ControlPanel";
 import { DanmakuOverlay } from "./components/DanmakuOverlay";
 import { OnlineRankCountOverlay } from "./components/OnlineRankCountOverlay";
 import { VerticalChatOverlay } from "./components/VerticalChatOverlay";
-import { GuardVoyage } from "./components/GuardVoyage";
 import { useRenderPerformance } from "./components/RenderPerformanceDrawer";
 import { RenderPerformance } from "./utils/renderPerformance";
 import { danmakuColor, danmakuFont } from "./utils/danmakuAppearance";
@@ -115,7 +114,6 @@ function App() {
   const videoTrackCount = calculateTrackCount(viewport.windowHeight, false);
   const {
     enqueueLiveBatch,
-    guardAnnouncement,
     handleMockAction,
     history,
     items,
@@ -347,11 +345,25 @@ function App() {
       return;
     }
 
-    void setEditMode(true);
+    let disposed = false;
+    void (async () => {
+      let layoutConfigured = false;
+      try {
+        layoutConfigured = await invoke<boolean>("is_window_layout_configured");
+      } catch {
+        layoutConfigured = false;
+      }
+      if (!disposed) {
+        await setEditMode(!layoutConfigured);
+      }
+    })();
     void getCurrentWindow().setSizeConstraints({
       minWidth: MIN_WINDOW_WIDTH,
       minHeight: MIN_WINDOW_HEIGHT,
     });
+    return () => {
+      disposed = true;
+    };
   }, [windowLabel]);
 
   useLayoutEffect(() => {
@@ -486,9 +498,7 @@ function App() {
             trackCount={trackCount}
           />
         )}
-        {!videoFollowing && guardAnnouncement && (
-          <GuardVoyage key={guardAnnouncement.id} message={guardAnnouncement} stage={viewport} />
-        )}
+        {/* 上舰全屏特效已按需精简 */}
       </div>
       {isEditMode ? (
         <OverlayEditWorkspace
